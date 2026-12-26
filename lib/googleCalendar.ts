@@ -16,6 +16,37 @@ function getOAuthClient() {
   return oauth2Client;
 }
 
+export async function getBusyIntervals(startISO: string, endISO: string) {
+  const auth = getOAuthClient();
+  const calendar = google.calendar({ version: "v3", auth });
+  const calendarId = process.env.GOOGLE_CALENDAR_ID || "primary";
+
+  try {
+    const res = await calendar.freebusy.query({
+      requestBody: {
+        timeMin: startISO,
+        timeMax: endISO,
+        timeZone: "Europe/London",
+        items: [{ id: calendarId }],
+      },
+    });
+    const busy = res.data.calendars?.[calendarId]?.busy ?? [];
+    return busy
+      .filter((b): b is { start: string; end: string } => Boolean(b.start && b.end))
+      .map((b) => ({ start: b.start, end: b.end }));
+  } catch (err) {
+    const googleErr = err as { message?: string; code?: number; status?: number; errors?: unknown; response?: { data?: unknown } };
+    console.error("Google Calendar free/busy lookup failed:", {
+      calendarId,
+      message: googleErr.message,
+      code: googleErr.code,
+      status: googleErr.status,
+      details: googleErr.errors ?? googleErr.response?.data,
+    });
+    throw err;
+  }
+}
+
 export async function createCalendarEvent(params: {
   summary: string;
   description: string;

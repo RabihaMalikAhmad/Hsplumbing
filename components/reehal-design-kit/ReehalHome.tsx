@@ -8,7 +8,13 @@
  */
 import { Fragment, useEffect, useRef, useState, type ChangeEvent } from "react";
 import { Funnel_Display, Funnel_Sans } from "next/font/google";
+import gsap from "gsap";
+import { useGSAP } from "@gsap/react";
+import { ScrollTrigger } from "gsap/ScrollTrigger";
+import { DrawSVGPlugin } from "gsap/DrawSVGPlugin";
 import "./reehal-home.css";
+
+if (typeof window !== "undefined") gsap.registerPlugin(useGSAP, ScrollTrigger, DrawSVGPlugin);
 
 const display = Funnel_Display({ subsets: ["latin"], variable: "--rh-display" });
 const sans = Funnel_Sans({ subsets: ["latin"], variable: "--rh-sans" });
@@ -67,6 +73,38 @@ export default function ReehalHome({ weeks, onSubmit }: Props) {
   const requestId = useRef("");
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
   useEffect(() => () => timers.current.forEach(clearTimeout), []);
+
+  const root = useRef<HTMLDivElement>(null);
+  const pin = useRef<ScrollTrigger | null>(null);
+  const CALM = "(prefers-reduced-motion: no-preference)";
+
+  // On big screens the four steps play as you scroll. Phones and reduced motion just tap.
+  useGSAP(() => {
+    const mm = gsap.matchMedia();
+    mm.add(`(min-width: 1000px) and (min-height: 660px) and ${CALM}`, () => {
+      pin.current = ScrollTrigger.create({ trigger: ".rh-stage", start: "center center", end: "+=1500", pin: true, onUpdate: (self) => setStep(Math.min(STEPS.length - 1, Math.floor(self.progress * STEPS.length))) });
+      return () => { pin.current = null; };
+    });
+    document.fonts?.ready.then(() => ScrollTrigger.refresh());
+  }, { scope: root });
+
+  // The booking card changes height when a request is sent, so measure again.
+  useEffect(() => { ScrollTrigger.refresh(); }, [sent]);
+
+  // Each huge icon draws itself. The van drives in.
+  useGSAP(() => {
+    const mm = gsap.matchMedia();
+    mm.add(CALM, () => {
+      gsap.fromTo(".rh-scene path", { drawSVG: "0%" }, { drawSVG: "100%", duration: 0.8, ease: "power2.inOut" });
+      if (step === 2) gsap.fromTo(".rh-scene", { x: -140 }, { x: 0, duration: 0.9, ease: "power3.out" });
+    });
+  }, { scope: root, dependencies: [step], revertOnUpdate: true });
+
+  function goToStep(i: number) {
+    const p = pin.current;
+    if (p) window.scrollTo({ top: p.start + ((i + 0.5) / STEPS.length) * (p.end - p.start), behavior: "smooth" });
+    else setStep(i);
+  }
 
   const slot = all.find((s) => s.start === picked && !s.taken) ?? all.find((s) => !s.taken);
   const range = slot ? rangeOf(slot) : "";
@@ -134,12 +172,12 @@ export default function ReehalHome({ weeks, onSubmit }: Props) {
     examples: [{ text: `Yes, that works. You’re booked for ${shortSlot}.`, bg: "#eef7e6", weight: 400 }, { text: `Just a reminder, I’m with you tomorrow, ${range}.`, bg: "#eef7e6", weight: 400 }, { text: "On my way to you now.", bg: "#c4f05b", weight: 600 }].slice(0, shown),
     coming: [{ icon: I.chat, title: "His yes", when: "Once he’s seen it" }, { icon: I.clock, title: "A reminder", when: slot ? dayBefore(slot.start) : "The day before" }, { icon: I.van, title: "On my way", when: shortSlot }],
     trust: [{ icon: I.shield, title: "Gas Safe", note: "Number 658223" }, { icon: I.star, title: "5.0 on Google", note: "From 4 reviews" }, { icon: I.clock, title: "24/7 call-outs", note: "For emergencies" }, { icon: I.pound, title: "Price first", note: "Agreed before he starts" }],
-    steps: STEPS.map((p, i) => ({ n: i + 1, title: p[0], text: p[1], on: i === step, bg: i === step ? "#ffffff" : "transparent", dot: i === step ? "#0e3b2c" : "#d3e6cf", dotInk: i === step ? "#c4f05b" : "#0e3b2c", pick: () => setStep(i) })),
+    steps: STEPS.map((p, i) => ({ n: i + 1, title: p[0], text: p[1], on: i === step, bg: i === step ? "#ffffff" : "transparent", dot: i === step ? "#0e3b2c" : "#d3e6cf", dotInk: i === step ? "#c4f05b" : "#0e3b2c", pick: () => goToStep(i) })),
     scene: scenes[step], phoneIcon: I.phone, setName: field("name"), setTel: field("mobile"), setPost: field("postcode"),
   };
 
   return (
-<div className={`rh-root ${display.variable} ${sans.variable}`} style={{ background: "#ffffff", color: "#0e2a20", fontFamily: "var(--rh-sans), sans-serif", fontSize: "17px", lineHeight: "26px", fontWeight: "400", letterSpacing: "normal", textAlign: "left" }}>
+<div ref={root} className={`rh-root ${display.variable} ${sans.variable}`} style={{ background: "#ffffff", color: "#0e2a20", fontFamily: "var(--rh-sans), sans-serif", fontSize: "17px", lineHeight: "26px", fontWeight: "400", letterSpacing: "normal", textAlign: "left" }}>
 
 <div style={{ background: "#0e3b2c", color: "#f2ffe6", paddingBottom: "260px" }}>
 <div style={{ maxWidth: "1200px", margin: "0 auto", padding: "16px 24px", display: "flex", gap: "32px", alignItems: "center" }}>
@@ -198,14 +236,14 @@ export default function ReehalHome({ weeks, onSubmit }: Props) {
 </div>
 </>)}
 {v.sent && (<>
-<div className="rh-pop" role="status" style={{ display: "flex", flexWrap: "wrap", gap: "32px", alignItems: "center", minHeight: "440px" }}>
-<div style={{ flex: "0 0 200px", borderRadius: "24px", overflow: "hidden", background: "#eef7e6", textAlign: "center" }}>
+<div className="rh-pop" role="status" style={{ display: "flex", flexWrap: "wrap", gap: "clamp(24px, 4vw, 48px)", alignItems: "center", justifyContent: "center", minHeight: "clamp(0px, 48vw, 566px)" }}>
+<div style={{ flex: "0 0 clamp(200px, 21vw, 280px)", borderRadius: "28px", overflow: "hidden", background: "#eef7e6", textAlign: "center" }}>
 <div style={{ background: "#c4f05b", fontWeight: "600", fontSize: "20px", padding: "12px" }}>{v.calDay}</div>
-<div style={{ fontFamily: "var(--rh-display), sans-serif", fontWeight: "600", fontSize: "112px", lineHeight: "128px" }}>{v.calDate}</div>
+<div style={{ fontFamily: "var(--rh-display), sans-serif", fontWeight: "600", fontSize: "clamp(112px, 13vw, 176px)", lineHeight: "1.12" }}>{v.calDate}</div>
 <div style={{ padding: "0 0 20px", fontSize: "18px" }}>{v.calMonth}</div>
 </div>
 <div style={{ flex: "1 1 280px", display: "flex", flexDirection: "column", gap: "16px", alignItems: "flex-start" }}>
-<h2 style={{ margin: "0", fontFamily: "var(--rh-display), sans-serif", fontWeight: "500", fontSize: "clamp(34px, 4vw, 48px)", lineHeight: "1.04", letterSpacing: "-0.03em" }}>{v.savedTitle}</h2>
+<h2 style={{ margin: "0", fontFamily: "var(--rh-display), sans-serif", fontWeight: "500", fontSize: "clamp(36px, 4.4vw, 60px)", lineHeight: "1.04", letterSpacing: "-0.03em" }}>{v.savedTitle}</h2>
 <p style={{ margin: "0", fontSize: "19px", lineHeight: "30px" }}>{v.jobName}, {v.timeRange}.<br />{v.savedNote}</p>
 <div style={{ display: "flex", flexWrap: "wrap", gap: "12px" }}>
 <button type="button" onClick={v.addCal} style={{ font: "inherit", fontWeight: "600", minHeight: "52px", padding: "0 22px", border: "0", borderRadius: "12px", background: v.calBg, color: v.calInk, cursor: "pointer" }}>{v.calLabel}</button>
@@ -217,13 +255,13 @@ export default function ReehalHome({ weeks, onSubmit }: Props) {
 </div>
 
 <div style={{ flex: "1 1 290px", maxWidth: "340px", margin: "0 auto", boxSizing: "border-box", background: "#06211a", borderRadius: "44px", padding: "12px", boxShadow: "0 28px 60px -20px rgba(10,44,33,0.5)" }}>
-<div aria-live="polite" style={{ background: "#ffffff", borderRadius: "33px", minHeight: "590px", boxSizing: "border-box", padding: "20px 16px", display: "flex", flexDirection: "column", gap: "10px", fontSize: "16px", lineHeight: "22px" }}>
+<div aria-live="polite" style={{ background: "#ffffff", borderRadius: "33px", minHeight: "520px", boxSizing: "border-box", padding: "20px 16px", display: "flex", flexDirection: "column", gap: "10px", fontSize: "16px", lineHeight: "22px" }}>
 <div style={{ display: "flex", alignItems: "center", gap: "12px", paddingBottom: "14px", borderBottom: "1px solid #dde8dc" }}>
 <span style={{ width: "44px", height: "44px", borderRadius: "50%", background: "#0e3b2c", color: "#c4f05b", display: "grid", placeItems: "center", fontWeight: "600" }}>HS</span>
 <span><span style={{ fontWeight: "600" }}>Harpreet</span><br /><span style={{ fontSize: "14px", color: "#46604f" }}>Your texts, as they’ll look</span></span></div>
 <div style={{ alignSelf: "flex-end", maxWidth: "86%", background: v.mineBg, border: `2px ${v.mineLine}`, borderRadius: "20px 20px 6px 20px", padding: "10px 14px" }}>Hi Harpreet, can you help with {v.jobText}? {v.shortSlot} works for me.</div>
 {v.m0 && (<><p style={{ margin: "0", fontSize: "14px", lineHeight: "20px", color: "#46604f", textAlign: "right" }}>This changes as you pick</p>
-<div style={{ marginTop: "auto", display: "flex", flexDirection: "column", gap: "6px" }}><p style={{ margin: "0 0 4px", fontWeight: "600" }}>Then you’ll get</p>
+<div style={{ marginTop: "14px", display: "flex", flexDirection: "column", gap: "6px" }}><p style={{ margin: "0 0 4px", fontWeight: "600" }}>Then you’ll get</p>
 {v.coming.map((k, i) => (<Fragment key={i}><div style={{ display: "flex", gap: "12px", alignItems: "center", background: "#eef7e6", borderRadius: "16px", padding: "10px 12px" }}><svg aria-hidden="true" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#1c6b4c" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" style={{ flex: "none" }}><path d={k.icon} /></svg><span><span style={{ fontWeight: "600" }}>{k.title}</span><br /><span style={{ fontSize: "15px", lineHeight: "20px", color: "#46604f" }}>{k.when}</span></span></div></Fragment>))}</div></>)}
 {v.sent && (<>
 <p style={{ margin: "6px 0 0", fontSize: "14px", lineHeight: "20px", color: "#46604f", textAlign: "center" }}>Next, texts like these</p>
@@ -241,10 +279,10 @@ export default function ReehalHome({ weeks, onSubmit }: Props) {
 </Fragment>))}
 </div>
 
-<div id="after" style={{ background: "#eef7e6" }}>
+<div id="after" className="rh-after" style={{ background: "#eef7e6" }}>
 <div style={{ maxWidth: "1200px", margin: "0 auto", padding: "clamp(64px, 8vw, 112px) 24px", display: "flex", flexDirection: "column", gap: "48px" }}>
 <h2 style={{ margin: "0", fontFamily: "var(--rh-display), sans-serif", fontWeight: "500", fontSize: "clamp(36px, 5vw, 64px)", lineHeight: "1.02", letterSpacing: "-0.035em", textWrap: "balance" }}>What happens after you book</h2>
-<div style={{ display: "flex", flexWrap: "wrap", gap: "32px 56px", alignItems: "stretch" }}>
+<div><div className="rh-stage" style={{ display: "flex", flexWrap: "wrap", gap: "32px 56px", alignItems: "stretch" }}>
 <div style={{ flex: "1 1 340px", minWidth: "0", display: "flex", flexDirection: "column", gap: "4px" }}>
 {v.steps.map((p, i) => (<Fragment key={i}>
 <button className="rh-step" type="button" aria-pressed={p.on} onClick={p.pick} style={{ font: "inherit", textAlign: "left", border: "0", borderRadius: "20px", background: p.bg, color: "#0e2a20", padding: "20px 24px", display: "flex", gap: "20px", cursor: "pointer" }}>
@@ -252,13 +290,13 @@ export default function ReehalHome({ weeks, onSubmit }: Props) {
 <span><span style={{ fontFamily: "var(--rh-display), sans-serif", fontWeight: "600", fontSize: "26px", lineHeight: "34px" }}>{p.title}</span><br /><span style={{ color: "#3b5546" }}>{p.text}</span></span></button>
 </Fragment>))}
 </div>
-<div style={{ flex: "1.2 1 400px", minWidth: "0", boxSizing: "border-box", minHeight: "440px", borderRadius: "32px", background: v.scene.bg, color: v.scene.ink, padding: "32px", display: "flex", flexDirection: "column", justifyContent: "space-between", gap: "24px" }}>
+<div style={{ flex: "1.2 1 400px", minWidth: "0", boxSizing: "border-box", minHeight: "440px", borderRadius: "32px", overflow: "hidden", transition: "background-color .35s, color .35s", background: v.scene.bg, color: v.scene.ink, padding: "32px", display: "flex", flexDirection: "column", justifyContent: "space-between", gap: "24px" }}>
 <span style={{ fontFamily: "var(--rh-display), sans-serif", fontWeight: "500", fontSize: "clamp(28px, 3.4vw, 40px)", lineHeight: "1.1", letterSpacing: "-0.02em" }}>{v.scene.when}</span>
-<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1" strokeLinecap="round" strokeLinejoin="round" style={{ width: "min(100%, 230px)", height: "auto", alignSelf: "center" }}><path d={v.scene.icon} /></svg>
+<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1" strokeLinecap="round" strokeLinejoin="round" className="rh-scene" style={{ width: "min(100%, 250px)", height: "auto", alignSelf: "center" }}><path d={v.scene.icon} /></svg>
 <div style={{ alignSelf: "flex-start", background: "#ffffff", color: "#0e2a20", borderRadius: "20px 20px 20px 6px", padding: "14px 18px", fontSize: "18px", lineHeight: "26px" }}>{v.scene.say}</div>
 </div>
 </div>
-</div>
+</div></div>
 </div>
 
 <div id="fixes" style={{ maxWidth: "1200px", margin: "0 auto", padding: "clamp(64px, 8vw, 112px) 24px", display: "flex", flexDirection: "column", gap: "40px" }}>
@@ -274,15 +312,31 @@ export default function ReehalHome({ weeks, onSubmit }: Props) {
 
 <div style={{ maxWidth: "1200px", margin: "0 auto", padding: "0 24px clamp(64px, 8vw, 112px)", display: "flex", flexWrap: "wrap", gap: "40px 72px", alignItems: "center" }}>
 <div style={{ flex: "0 1 auto", display: "flex", gap: "16px" }}>
-{/* Both crops come from the same original file, so they stay sharp. */}
-<img src="/gallery/worcester-combi-cheltenham.jpg" alt="White Worcester combi boiler fitted between old beams" style={{ width: "clamp(140px, 17vw, 210px)", height: "280px", objectFit: "cover", borderRadius: "20px" }} />
-<div style={{ width: "clamp(130px, 13vw, 165px)", height: "280px", borderRadius: "20px", marginTop: "32px", overflow: "hidden" }}><img src="/gallery/worcester-combi-cheltenham.jpg" alt="Straight copper pipes clipped neatly to a plaster wall" style={{ display: "block", width: "100%", height: "100%", objectFit: "cover", objectPosition: "100% 50%", transform: "scale(2.1)", transformOrigin: "100% 42%" }} /></div>
+{/* Five different jobs, kept small on purpose. Never enlarge or repeat them. */}
+<div style={{ display: "flex", gap: "8px", alignItems: "flex-start" }}>
+<div style={{ display: "flex", flexDirection: "column", gap: "8px", marginTop: "0px" }}>
+<img src="/gallery/worcester-combi-cheltenham.jpg" alt="White Worcester boiler with copper pipes in an old house" style={{ display: "block", width: "clamp(100px, 9.5vw, 132px)", height: "176px", objectFit: "cover", objectPosition: "50% 50%", borderRadius: "16px" }} />
+<img src="/gallery/kitchen-tap-install.jpg" alt="Chrome filtered kitchen tap over a sink" style={{ display: "block", width: "clamp(100px, 9.5vw, 132px)", height: "118px", objectFit: "cover", objectPosition: "60% 12%", borderRadius: "16px" }} />
+</div>
+<div style={{ display: "flex", flexDirection: "column", gap: "8px", marginTop: "32px" }}>
+<img src="/gallery/boiler-swap-after.jpg" alt="Baxi boiler in a kitchen with blue tiles" style={{ display: "block", width: "clamp(100px, 9.5vw, 132px)", height: "118px", objectFit: "cover", objectPosition: "50% 40%", borderRadius: "16px" }} />
+<img src="/gallery/gledhill-thermal-store.jpg" alt="Gledhill hot water store" style={{ display: "block", width: "clamp(100px, 9.5vw, 132px)", height: "176px", objectFit: "cover", objectPosition: "50% 40%", borderRadius: "16px" }} />
+</div>
+<div style={{ display: "flex", flexDirection: "column", gap: "8px", marginTop: "72px" }}>
+<img src="/gallery/baxi-eco-compact-cupboard.jpg" alt="Baxi boiler fitted inside a kitchen cupboard" style={{ display: "block", width: "clamp(100px, 9.5vw, 132px)", height: "160px", objectFit: "cover", objectPosition: "50% 60%", borderRadius: "16px" }} />
+</div>
+</div>
 
 </div>
 <div style={{ flex: "1 1 380px", minWidth: "0", display: "flex", flexDirection: "column", gap: "20px" }}>
 <p style={{ margin: "0", fontFamily: "var(--rh-display), sans-serif", fontWeight: "500", fontSize: "clamp(32px, 4.2vw, 52px)", lineHeight: "1.06", letterSpacing: "-0.03em", textWrap: "balance" }}>“He came out for the emergency call out really quickly.”</p>
-<p style={{ margin: "0", color: "#46604f" }}>Noor Khan, Google review. Photos from one of Harpreet’s boiler jobs.</p>
+<p style={{ margin: "0", color: "#46604f" }}>Noor Khan, Google review. Photos from Harpreet’s own jobs.</p>
+<div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: "20px 40px", paddingTop: "12px" }}><p style={{ margin: "0" }}>“Very polite, highly skilled and extremely punctual.”<br /><span style={{ color: "#46604f" }}>Paul Biernat</span></p><p style={{ margin: "0" }}>“A brilliant plumber who always takes his time.”<br /><span style={{ color: "#46604f" }}>Arjan Marway</span></p></div>
 </div>
+</div>
+
+<div style={{ background: "#eef7e6" }}>
+<div style={{ maxWidth: "1200px", margin: "0 auto", padding: "clamp(64px, 8vw, 112px) 24px", display: "flex", flexWrap: "wrap", gap: "32px 72px" }}><h2 style={{ flex: "1 1 300px", margin: "0", fontFamily: "var(--rh-display), sans-serif", fontWeight: "500", fontSize: "clamp(36px, 5vw, 64px)", lineHeight: "1.02", letterSpacing: "-0.035em", textWrap: "balance" }}>Before you book</h2><div style={{ flex: "1.7 1 440px", minWidth: "0" }}><details className="rh-q" style={{ borderBottom: "1px solid #c6d6c9" }}><summary style={{ cursor: "pointer", padding: "22px 0", fontFamily: "var(--rh-display), sans-serif", fontWeight: "600", fontSize: "24px", lineHeight: "32px" }}>Can he come today?</summary><p style={{ margin: "0", padding: "0 0 24px", maxWidth: "38em", color: "#3b5546" }}>For burst pipes, no water and other urgent jobs, call him. He offers same-day call-outs, day and night.</p></details><details className="rh-q" style={{ borderBottom: "1px solid #c6d6c9" }}><summary style={{ cursor: "pointer", padding: "22px 0", fontFamily: "var(--rh-display), sans-serif", fontWeight: "600", fontSize: "24px", lineHeight: "32px" }}>Is he qualified and insured?</summary><p style={{ margin: "0", padding: "0 0 24px", maxWidth: "38em", color: "#3b5546" }}>Yes. He’s Gas Safe registered, number 658223, and fully insured.</p></details><details className="rh-q" style={{ borderBottom: "1px solid #c6d6c9" }}><summary style={{ cursor: "pointer", padding: "22px 0", fontFamily: "var(--rh-display), sans-serif", fontWeight: "600", fontSize: "24px", lineHeight: "32px" }}>Does he cover my area?</summary><p style={{ margin: "0", padding: "0 0 24px", maxWidth: "38em", color: "#3b5546" }}>He covers Smethwick, Birmingham, West Bromwich, Oldbury, Edgbaston and Sandwell. Not sure? Just call and ask.</p></details><details className="rh-q" style={{ borderBottom: "1px solid #c6d6c9" }}><summary style={{ cursor: "pointer", padding: "22px 0", fontFamily: "var(--rh-display), sans-serif", fontWeight: "600", fontSize: "24px", lineHeight: "32px" }}>How do I pay?</summary><p style={{ margin: "0", padding: "0 0 24px", maxWidth: "38em", color: "#3b5546" }}>Cash or bank transfer. Quotes are free, and you agree the price before he starts.</p></details></div></div>
 </div>
 
 <div style={{ background: "#0e3b2c", color: "#f2ffe6" }}>

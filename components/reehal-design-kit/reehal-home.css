@@ -1,6 +1,14 @@
 /* Goes with ReehalHome.tsx. Do not restyle. */
 .rh-root{-webkit-font-smoothing:antialiased}
 .rh-root a{color:#0e3b2c}
+/* Stops older global styles changing the layout */
+.rh-root :where(div,p,h1,h2,span,a,img,svg,label,details,summary){box-sizing:content-box}
+.rh-root svg,.rh-root img{max-width:none}
+.rh-root [id]{scroll-margin-top:24px}
+.rh-q summary{list-style:none;display:flex;justify-content:space-between;gap:24px}
+.rh-q summary::-webkit-details-marker{display:none}
+.rh-q summary::after{content:"+";font-size:32px;font-weight:400;color:#1c6b4c;flex:none}
+.rh-q[open] summary::after{content:"\2212"}
 .rh-root *,.rh-root *::before,.rh-root *::after{text-transform:none}
 .rh-root button,.rh-root a{touch-action:manipulation}
 .rh-root :focus-visible{outline:3px solid #1c6b4c;outline-offset:2px}

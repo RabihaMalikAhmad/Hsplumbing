@@ -1,0 +1,16 @@
+/* Goes with ReehalHome.tsx. Do not restyle. */
+.rh-root{-webkit-font-smoothing:antialiased}
+.rh-root a{color:#0e3b2c}
+.rh-root *,.rh-root *::before,.rh-root *::after{text-transform:none}
+.rh-root button,.rh-root a{touch-action:manipulation}
+.rh-root :focus-visible{outline:3px solid #1c6b4c;outline-offset:2px}
+.rh-slot,.rh-job,.rh-fix,.rh-step{transition:background-color .15s,border-color .15s,color .15s}
+.rh-slot:hover:not(:disabled),.rh-job:hover{border-color:#0e3b2c}
+.rh-fix:hover{background:#c4f05b}
+.rh-pop{animation:rh-pop .35s cubic-bezier(.2,.8,.2,1)}
+@keyframes rh-pop{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.rh-mbar{display:none}
+.rh-fixes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+.rh-fix svg{width:128px;height:128px;margin-left:-8px}
+@media(max-width:640px){.rh-mbar{display:flex}.rh-desk{display:none}.rh-fixes{grid-template-columns:repeat(2,minmax(0,1fr))}.rh-fix svg{width:96px;height:96px}.rh-fix{padding:20px 16px !important;gap:16px !important}}
+@media(prefers-reduced-motion:reduce){.rh-pop{animation:none}}

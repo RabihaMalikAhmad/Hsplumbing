@@ -34,6 +34,20 @@ h1,h2,h3{
 }
 a{ color: inherit; }
 img{ max-width: 100%; display: block; }
+
+/* The homepage is ReehalHome (components/reehal-design-kit) — it is fully
+   inline-styled, but headings don't set color/letter-spacing/line-height
+   inline, so without this they'd inherit the rules above instead of the
+   design kit's own cascade. Scoped here rather than editing the kit files. */
+.rh-root h1, .rh-root h2, .rh-root h3{
+  font-family: inherit;
+  color: inherit;
+  margin: 0;
+  line-height: inherit;
+  letter-spacing: inherit;
+  font-weight: inherit;
+}
+
 .wrap{
   max-width: 1200px;
   margin: 0 auto;
